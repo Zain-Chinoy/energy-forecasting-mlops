@@ -46,7 +46,7 @@ docker stop energy-api && docker rm energy-api
 
 ## 3. Redeploy
 
-- **Normal way:** merge a reviewed pull request into `main`. CI runs lint, tests and the Docker build. Render builds and deploys the new commit automatically. A new version only goes live if its `/health` check passes, otherwise Render keeps serving the previous version.
+- **Normal way:** merge a pull request into `main`. CI runs lint, tests and the Docker build. Render builds and deploys the new commit automatically. A new version only goes live if its `/health` check passes, otherwise Render keeps serving the previous version.
 - **Manual:** open the service in Render and choose **Manual Deploy > Deploy latest commit**. Use **Clear build cache & deploy** if a dependency change was not picked up.
 - **After redeploying, check:** `curl $URL/health` and `curl $URL/model-info` (compare `mlflow_run_id` and `trained_at_utc` with what you expect).
 

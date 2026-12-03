@@ -8,7 +8,7 @@
 | Areeba Salman | 29075 | Experiments and MLflow | Docker image and `/stats` monitoring |
 | Abdullah Feroz | 29219 | API and testing | CI pipeline, runbook and documentation |
 
-Each milestone was split into three workstreams. Each member owns the code, tests and documentation for their workstream, and every pull request is reviewed by a different member. Links: [repository](https://github.com/Zain-Chinoy/energy-forecasting-mlops), live service: https://energy-forecasting-mlops-n29o.onrender.com/docs.
+Each milestone was split into three workstreams. Each member owns the code, tests and documentation for their workstream, and pull requests are made on branches and merged only when CI is green (see the notes on pull requests below). Links: [repository](https://github.com/Zain-Chinoy/energy-forecasting-mlops), live service: https://energy-forecasting-mlops-n29o.onrender.com/docs.
 
 ---
 
@@ -16,12 +16,12 @@ Each milestone was split into three workstreams. Each member owns the code, test
 
 ## Work split
 
-| Workstream | Owner | Main files | Tests | Branch | Reviewer |
-|---|---|---|---|---|---|
-| Data pipeline and repository setup | Muhammad Zain Chinoy | `src/prepare_data.py`, `src/features.py`, `src/config.py` (paths, split dates, valid ranges), `data/raw/README.md`, `requirements*.txt`, `.gitignore`, `LICENSE`, GitHub repository | `tests/test_prepare_data.py` (9), `tests/test_features.py` (3) | `feat/data-prep` | Areeba Salman |
-| Experiments and MLflow | Areeba Salman | `src/train.py`, `src/config.py` (feature sets), `models/`, `reports/` | `tests/test_train.py` (7) | `feat/mlflow-training` | Abdullah Feroz |
-| API and testing | Abdullah Feroz | `src/model.py`, `src/app.py`, `pyproject.toml` (ruff and pytest settings) | `tests/test_api.py`, `tests/test_model.py`, `tests/conftest.py` | `feat/api` | Muhammad Zain Chinoy |
-| Contribution file and final docs | All three | `CONTRIBUTION.md`, final `README.md` edits | n/a | `feat/docs` | Abdullah Feroz and Areeba Salman |
+| Workstream | Owner | Main files | Tests | Branch |
+|---|---|---|---|---|
+| Data pipeline and repository setup | Muhammad Zain Chinoy | `src/prepare_data.py`, `src/features.py`, `src/config.py` (paths, split dates, valid ranges), `data/raw/README.md`, `requirements*.txt`, `.gitignore`, `LICENSE`, GitHub repository | `tests/test_prepare_data.py` (9), `tests/test_features.py` (3) | `feat/data-prep` |
+| Experiments and MLflow | Areeba Salman | `src/train.py`, `src/config.py` (feature sets), `models/`, `reports/` | `tests/test_train.py` (7) | `feat/mlflow-training` |
+| API and testing | Abdullah Feroz | `src/model.py`, `src/app.py`, `pyproject.toml` (ruff and pytest settings) | `tests/test_api.py`, `tests/test_model.py`, `tests/conftest.py` | `feat/api` |
+| Contribution file and final docs | All three | `CONTRIBUTION.md`, final `README.md` edits | n/a | `feat/docs` |
 
 ## Detailed tasks
 
@@ -31,7 +31,7 @@ Each milestone was split into three workstreams. Each member owns the code, test
 - Wrote `features.py` so training and the API derive hour, day of week, month and weekend flag with the same code.
 - Defined the paths, split dates and valid physical ranges in `config.py`.
 - Wrote the data-preparation and feature tests, and the Dataset and data-preparation sections of the README.
-- Set up the GitHub repository: created it, added the team as collaborators, protected `main` so changes go through reviewed pull requests, and pushed the initial project scaffold.
+- Set up the GitHub repository: created it, added the team as collaborators, set up the branch naming convention, and pushed the initial project scaffold.
 - Added the pinned `requirements.txt` and `requirements-dev.txt`, the `.gitignore` and the `LICENSE`, and tagged the milestone release (`v1.0-milestone1`).
 
 ### Areeba Salman: experiments and MLflow
@@ -56,14 +56,14 @@ The Milestone 2 work was divided by difficulty. The hardest part, the explainabi
 
 ## Work split
 
-| Workstream | Owner | Main files | Tests | Branch | Reviewer |
-|---|---|---|---|---|---|
-| Explainability, Render deployment and release | Muhammad Zain Chinoy | `src/explain.py`, `explain_one` in `src/model.py`, `/explain` in `src/app.py`, `models/background.json`, background step in `src/train.py`, Render service, README Project Focus and Deployment sections, tag `v2.0-milestone2` | `tests/test_explain.py` (9), `/explain` cases in `tests/test_api.py` and `tests/test_model.py` | `feat/explain-and-stats` (explain part), `docs/live-url` | Areeba Salman |
-| Docker image and request monitoring | Areeba Salman | `Dockerfile`, `.dockerignore`, `render.yaml`, `requirements.txt` pin fix, `src/monitoring.py`, `/stats` and the request middleware in `src/app.py`, README Docker and Monitoring sections | `tests/test_monitoring.py` (4), `/stats` cases in `tests/test_api.py` | `infra/docker`, `feat/explain-and-stats` (stats part) | Abdullah Feroz |
-| CI pipeline, runbook and documentation | Abdullah Feroz | `.github/workflows/ci.yml`, `RUNBOOK.md`, `AI_USAGE.md`, `CONTRIBUTION.md`, README CI section and credits, `LICENSE` and `data/raw/README.md` updates | n/a (pipeline runs the full suite) | `infra/ci`, `docs/reflections` | Muhammad Zain Chinoy |
-| Demo video | All three | 4 to 6 minute video covering intro, clean start, Docker, monitoring, CI, deployment and next steps | n/a | n/a | n/a |
+| Workstream | Owner | Main files | Tests | Branch |
+|---|---|---|---|---|
+| Explainability, Render deployment and release | Muhammad Zain Chinoy | `src/explain.py`, `explain_one` in `src/model.py`, `/explain` in `src/app.py`, `models/background.json`, background step in `src/train.py`, Render service, README Project Focus and Deployment sections, tag `v2.0-milestone2` | `tests/test_explain.py` (9), `/explain` cases in `tests/test_api.py` and `tests/test_model.py` | `feat/explain-and-stats` (explain part), `docs/live-url` |
+| Docker image and request monitoring | Areeba Salman | `Dockerfile`, `.dockerignore`, `render.yaml`, `requirements.txt` pin fix, `src/monitoring.py`, `/stats` and the request middleware in `src/app.py`, README Docker and Monitoring sections | `tests/test_monitoring.py` (4), `/stats` cases in `tests/test_api.py` | `infra/docker`, `feat/explain-and-stats` (stats part) |
+| CI pipeline, runbook and documentation | Abdullah Feroz | `.github/workflows/ci.yml`, `RUNBOOK.md`, `AI_USAGE.md`, `CONTRIBUTION.md`, README CI section and credits, `LICENSE` and `data/raw/README.md` updates | n/a (pipeline runs the full suite) | `infra/ci`, `docs/reflections` |
+| Demo video | All three | 4 to 6 minute video covering intro, clean start, Docker, monitoring, CI, deployment and next steps | n/a | n/a |
 
-The `/explain` and `/stats` code share `src/app.py` and `src/model.py`, so both were delivered in one pull request (`feat/explain-and-stats`) after a joint review.
+The `/explain` and `/stats` code share `src/app.py` and `src/model.py`, so both were delivered in one pull request (`feat/explain-and-stats`) after the two of them tested it together.
 
 ## Detailed tasks
 
@@ -74,7 +74,7 @@ The `/explain` and `/stats` code share `src/app.py` and `src/model.py`, so both 
 - Wrote the explanation tests: a linear model whose Shapley values are known in closed form, the efficiency property (contributions add up), symmetry, the occlusion fallback, and a check that the committed background matches the committed model.
 - Deployed the service on Render: connected the GitHub repository, chose the Docker runtime and the free instance, set the `/health` health check path and automatic deploys, and verified the live `/health`, `/explain` and `/stats` responses.
 - Wrote the Project Focus and Deployment sections of the README (live URL and cURL examples), measured the `/explain` latency on three machines and corrected the README claim.
-- Handled the release: merged the reviewed pull requests, and created and moved the `v2.0-milestone2` tag so that it points at a commit with a passing CI run.
+- Handled the release: merged the pull requests, and created and moved the `v2.0-milestone2` tag so that it points at a commit with a passing CI run.
 
 ### Areeba Salman: Docker image and request monitoring
 - Wrote the `Dockerfile`: slim Python 3.11 base image, dependencies installed before the source so that the layer is cached, only `src/` and `models/` copied (no data, no MLflow), a non-root user, `$PORT` support for Render, and a `HEALTHCHECK` on `/health` so that `docker ps` shows `(healthy)`.
@@ -88,30 +88,27 @@ The `/explain` and `/stats` code share `src/app.py` and `src/model.py`, so both 
 - Wrote `RUNBOOK.md`: how to run the service locally and in Docker, first deployment on Render, redeploying, rolling back (dashboard rollback, `git revert`, image tags), monitoring, troubleshooting and shutting the service down after grading.
 - Wrote `AI_USAGE.md`, recording which AI tools were used and how the output was checked.
 - Updated `CONTRIBUTION.md`, the test count and CI section of the README, the credits and open-source section, and the `LICENSE` and data-notes updates (for example, the corrected 12% COVID demand drop).
-- Coordinated the pull requests and reviews, and checked every pull request for green CI before merging.
+- Coordinated the pull requests and checked every pull request for green CI before merging.
 
 ## Shared work
 - Project proposal and choice of dataset.
-- Reviewing each other's pull requests, as listed below.
 - The Milestone 2 demo video: each member presents the part they built (intro and deployment, Docker and monitoring, CI and next steps).
 
-## Review rotation
+## Pull requests
 
-- Milestone 1: `feat/data-prep` (Zain) is reviewed by Areeba, `feat/mlflow-training` (Areeba) by Abdullah, `feat/api` (Abdullah) by Zain.
-- Milestone 2: `feat/explain-and-stats` (Zain and Areeba) is reviewed by Abdullah, `infra/docker` (Areeba) by Zain, and `infra/ci` and `docs/reflections` (Abdullah) by Areeba.
-- Direct pushes to `main` are not allowed. Branches follow the `feat/`, `infra/`, `docs/` and `fix/` naming convention. CI must pass on a pull request before it is merged.
+Branches follow the `feat/`, `infra/`, `docs/` and `fix/` naming convention, and CI must pass on a pull request before it is merged. We did not run a formal peer-review rotation: pull requests were merged by their authors once CI was green, and only one pull request received a review from a teammate.
 
 ---
 
 # Final submission (shared MLflow, model search, drift)
 
-The final work was split into three workstreams again. Every member logged runs to the same shared MLflow server (Databricks Free Edition, experiment `/Shared/energy-forecasting`), and each run carries an `owner` tag so that it is clear who ran what. Work was tracked in GitHub issues and delivered in pull requests on `feat/` branches.
+The final work was split into three workstreams again. Every member logged runs to the same shared MLflow server (Databricks Free Edition, experiment `/Shared/energy-forecasting`), and each run carries an `owner` tag so that it is clear who ran what. Work was tracked in six GitHub issues (created and assigned by Zain) and delivered in pull requests on `feat/` branches.
 
 ## Work split
 
 | Workstream | Owner | Main files | Tests | Branch |
 |---|---|---|---|---|
-| Shared MLflow server, trend feature, explanation chart, final model and release | Muhammad Zain Chinoy | `src/config.py` (MLflow settings, `trend_days`, `calendar_temp_trend`), `src/features.py`, `src/train.py` (remote tracking, owner tag), `src/experiment_trend.py`, `src/chart.py`, `/explain/chart` in `src/app.py`, retrained `models/` and `reports/`, version bump, tag `v3.0-final` | `tests/test_chart.py`, trend and feature-set cases | `feat/adopt-trend-model`, `feat/final-docs-v3` |
+| Shared MLflow server, trend feature, explanation chart, final model and release | Muhammad Zain Chinoy | `src/config.py` (MLflow settings, `trend_days`, `calendar_temp_trend`), `src/features.py`, `src/train.py` (remote tracking, owner tag), `src/experiment_trend.py`, `src/chart.py`, `/explain/chart` in `src/app.py`, retrained `models/` and `reports/`, version bump, tag `v3.0-final` | `tests/test_chart.py`, trend and feature-set cases | `feat/adopt-trend-model`, `docs/explain-latency` |
 | Wider model search | Areeba Salman | `src/train.py` (Ridge and Extra Trees, wider gradient boosting search space, search over the top-K model types, `--search-top-k`, `--out-dir`) | `tests/test_model_search.py` | `feat/model-search` |
 | Feature ablation, 2020 drift analysis and `/drift` | Abdullah Feroz | `src/experiment_ablation.py`, `src/analysis_2020.py`, `src/drift.py`, `GET /drift` in `src/app.py`, `src/model.py` (`feature_row`), `src/monitoring.py`, `examples/send_requests.py`, README Focus 3 and Drift monitoring sections | `tests/test_experiment_ablation.py`, `tests/test_analysis_2020.py`, `tests/test_drift.py`, `tests/test_drift_endpoint.py` (8) | `feat/ablation-and-drift-analysis`, `feat/drift-endpoint` |
 
@@ -121,7 +118,7 @@ The final work was split into three workstreams again. Every member logged runs 
 - Set up the shared MLflow server on Databricks Free Edition, added the three members, solved the personal-access-token permissions, and made `train.py` log to it from environment variables (`MLFLOW_TRACKING_URI`, `DATABRICKS_HOST`, `DATABRICKS_TOKEN`) with an `owner` tag. Tokens are never committed. Wrote the step-by-step setup guide (PDF) that Areeba and Abdullah used on their own laptops.
 - Added the `trend_days` feature and the `calendar_temp_trend` feature set, and the experiment `src/experiment_trend.py`, which showed that the trend lowers the test RMSE from 92.8 to 67.3 MWh.
 - Built `POST /explain/chart`: the contributions drawn as an SVG bar chart without extra libraries.
-- Retrained the final model on the shared server (gradient boosting on `calendar_temp_trend`, test RMSE 66.8 MWh), replaced the model files, fixed the test that listed the allowed feature columns, updated the README results, bumped the API to 3.0.0, redeployed on Render and created the tag `v3.0-final`.
+- Retrained the final model on the shared server (gradient boosting on `calendar_temp_trend`, test RMSE 66.8 MWh), replaced the model files, fixed the test that listed the allowed feature columns, updated the README results, bumped the API to 3.0.0, redeployed on Render and measured `/explain` on the live service (about 4.7 s on the free instance), which went into the README and the runbook. Created the tag `v3.0-final` and checked that its CI run is green.
 
 ### Areeba Salman: wider model search
 - Added two model types (Ridge and Extra Trees) and a wider hyperparameter search for gradient boosting, so the exploration now compares 5 model types x 9 feature sets.
@@ -135,9 +132,9 @@ The final work was split into three workstreams again. Every member logged runs 
 - Built `GET /drift`: the service keeps the inputs of its last 500 requests and compares them with the training sample (shift in standard deviations and share outside the training range), with ok, warning and alert levels. Added `examples/send_requests.py` to demonstrate normal and hot traffic, the tests, and the README sections.
 - Ran his parts on the shared server from his own laptop (macOS).
 
-## Reviews
+## Pull requests
 
-Direct pushes to `main` are not allowed, and branches follow the `feat/`, `infra/`, `docs/` and `fix/` convention. In the final milestone, to finish on time, several pull requests were merged before another member had reviewed them. Review comments were added to those merged pull requests afterwards; they are on the pull request pages. CI was green on every merged pull request.
+In the final milestone too, pull requests were merged by their authors once CI was green. CI was green on every merged pull request and on the final tag `v3.0-final`.
 
 ---
 
@@ -147,7 +144,7 @@ What each member built, what stood out, and what they learned.
 
 ### Muhammad Zain Chinoy
 
-**Milestone 1.** Working on the data pipeline showed me how much of an ML project happens before any model is trained. I found that the humidity column is documented as a percentage but actually holds specific humidity, and that demand drops sharply from March 2020, so I kept 2020 out of training and testing. The biggest lesson was splitting the data by date instead of randomly, so that the test results are honest and nothing leaks from the future into training. I also set up the GitHub repository and protected `main`, so the whole team works through reviewed pull requests.
+**Milestone 1.** Working on the data pipeline showed me how much of an ML project happens before any model is trained. I found that the humidity column is documented as a percentage but actually holds specific humidity, and that demand drops sharply from March 2020, so I kept 2020 out of training and testing. The biggest lesson was splitting the data by date instead of randomly, so that the test results are honest and nothing leaks from the future into training. I also set up the GitHub repository and the branch naming convention, so every change goes in through a pull request that has to pass CI.
 
 **Milestone 2.** I built the `/explain` endpoint, which computes exact Shapley values so every prediction comes with a per-feature breakdown that adds up to the prediction. The most useful check was a test against a linear model, where the correct answer is known in closed form. I also learned that explaining a prediction is much more expensive than making one, because it evaluates the model about 25,000 times, and that the same service was about ten times slower on Render's free instance than on a fast laptop. Deploying on Render taught me that the free tier sleeps after 15 minutes and that the health check path has to match the app.
 

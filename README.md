@@ -20,7 +20,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    P[Pull request<br/>reviewed by a teammate] --> M[main branch]
+    P[Pull request<br/>CI must pass] --> M[main branch]
     M --> CI[GitHub Actions<br/>ruff, pytest,<br/>Docker build + smoke test]
     M -- auto-deploy --> R[Render<br/>Docker container]
     R --> API[/predict /explain<br/>/stats /health/]
