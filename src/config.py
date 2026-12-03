@@ -35,6 +35,9 @@ WIND_COLS = [f"W2M_{c}" for c in CITIES]
 WEATHER_COLS = TEMP_COLS + HUMIDITY_COLS + PRECIP_COLS + WIND_COLS
 
 RAW_CALENDAR_COLS = ["holiday", "school"]
+# Long-run trend: days since the start of the dataset (see features.add_time_features).
+TREND_ORIGIN = "2015-01-03"
+TREND_COL = "trend_days"
 DERIVED_TIME_COLS = ["hour", "dayofweek", "month", "is_weekend"]
 CALENDAR_COLS = DERIVED_TIME_COLS + RAW_CALENDAR_COLS
 
@@ -66,6 +69,7 @@ FEATURE_SETS: dict[str, list[str]] = {
     "calendar_only": CALENDAR_COLS,
     "weather_only": WEATHER_COLS,
     "calendar_temp": CALENDAR_COLS + TEMP_COLS,
+    "calendar_temp_trend": CALENDAR_COLS + TEMP_COLS + [TREND_COL],
     "calendar_temp_humidity": CALENDAR_COLS + TEMP_COLS + HUMIDITY_COLS,
     "calendar_tocumen": CALENDAR_COLS + [f"{v}_toc" for v in ("T2M", "QV2M", "TQL", "W2M")],
     "all_minus_wind": CALENDAR_COLS + TEMP_COLS + HUMIDITY_COLS + PRECIP_COLS,

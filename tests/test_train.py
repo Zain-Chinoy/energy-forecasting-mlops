@@ -37,7 +37,7 @@ def test_every_model_type_fits_and_predicts(model_type):
 
 
 def test_feature_sets_are_valid():
-    allowed = set(config.CALENDAR_COLS) | set(config.WEATHER_COLS)
+    allowed = set(config.CALENDAR_COLS) | set(config.WEATHER_COLS) | {config.TREND_COL}
     assert len(config.FEATURE_SETS) >= 6
     for name, cols in config.FEATURE_SETS.items():
         assert set(cols) <= allowed, name
