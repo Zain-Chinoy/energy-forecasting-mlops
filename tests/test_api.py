@@ -169,3 +169,16 @@ def test_explain_returns_503_without_model_or_background(client, payload):
     finally:
         bundle.background = saved_background
         client.app.state.bundle = bundle
+
+
+def test_explain_chart_returns_svg(client, payload):
+    response = client.post("/explain/chart", json=payload)
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("image/svg+xml")
+    assert response.text.startswith("<svg")
+    assert "Why " in response.text
+
+
+def test_explain_chart_rejects_bad_input(client, payload):
+    response = client.post("/explain/chart", json={**payload, "T2M_toc": 999})
+    assert response.status_code == 422

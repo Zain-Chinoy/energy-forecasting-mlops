@@ -93,6 +93,7 @@ curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -
 |---|---|
 | `POST /predict` | Predict demand. Pydantic rejects missing fields, wrong types, out-of-range values (for example 100 deg C) and unknown fields with HTTP 422. |
 | `POST /explain` | Same input as `/predict`. Returns the prediction plus how much each feature pushed it above or below typical demand (see Project Focus). |
+| `POST /explain/chart` | Same input. Returns the explanation as an SVG bar chart (open the file in a browser). Blue bars raise demand, orange bars lower it. |
 | `GET /stats` | Request count, error count, average and maximum latency, per endpoint (see Monitoring) |
 | `GET /health` | Liveness and whether the model is loaded (used by Docker and Render) |
 | `GET /model-info` | Selected model, features, parameters and metrics |
@@ -103,6 +104,7 @@ A ready-made request is in [`examples/predict_request.json`](examples/predict_re
 ```bash
 curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -d @examples/predict_request.json
 curl -X POST http://127.0.0.1:8000/explain -H "Content-Type: application/json" -d @examples/predict_request.json
+curl -X POST http://127.0.0.1:8000/explain/chart -H "Content-Type: application/json" -d @examples/predict_request.json -o explain.svg   # then open explain.svg in a browser
 curl http://127.0.0.1:8000/stats
 ```
 

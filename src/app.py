@@ -10,10 +10,11 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from src import config
+from src.chart import contributions_svg
 from src.model import ModelBundle, explain_one, load_bundle, predict_one
 from src.monitoring import IGNORED_PATHS, UNMATCHED, RequestStats, get_request_logger
 
@@ -166,6 +167,7 @@ def root() -> dict:
         "docs": "/docs",
         "predict": "POST /predict",
         "explain": "POST /explain",
+        "explain_chart": "POST /explain/chart",
         "stats": "GET /stats",
     }
 
@@ -206,6 +208,21 @@ def predict(payload: PredictionRequest, bundle: BundleDep) -> PredictionResponse
         feature_set=bundle.meta["feature_set"],
         mlflow_run_id=bundle.meta["mlflow_run_id"],
     )
+
+
+@app.post(
+    "/explain/chart",
+    response_class=Response,
+    responses={200: {"content": {"image/svg+xml": {}}, "description": "Bar chart (SVG)"}},
+    tags=["prediction"],
+)
+def explain_chart(payload: PredictionRequest, bundle: BundleDep) -> Response:
+    """Same explanation as /explain, drawn as a bar chart. Open the SVG in a browser."""
+    try:
+        result = explain_one(bundle, payload.model_dump())
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return Response(content=contributions_svg(result), media_type="image/svg+xml")
 
 
 @app.post("/explain", response_model=ExplanationResponse, tags=["prediction"])
