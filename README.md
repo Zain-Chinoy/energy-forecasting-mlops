@@ -162,6 +162,23 @@ Every run logs its parameters (model type, feature set, feature list, hyperparam
 
 **No test-set leakage:** features and models are chosen with cross-validation on training data only. Scaling and encoding live inside sklearn Pipelines fitted on training folds, and `prepare_data.py` fits nothing.
 
+## Shared MLflow server
+
+By default `python -m src.train` logs to a local SQLite store (`mlflow.db`). The team also
+shares one hosted MLflow server (Databricks Free Edition) so every member's runs appear in one
+place, tagged with `owner`. To log there, set these in your own shell first (PowerShell):
+
+```powershell
+$env:MLFLOW_TRACKING_URI="databricks"
+$env:DATABRICKS_HOST="https://<workspace>.cloud.databricks.com"
+$env:DATABRICKS_TOKEN="<your personal access token>"   # never commit this
+$env:MLFLOW_OWNER="yourname"                           # optional, defaults to your OS user
+python -m src.train
+```
+
+Runs go to the experiment `/Shared/energy-forecasting`. The model registry step is skipped for
+the hosted server; the registry is only used with the local store.
+
 ## Results
 
 Selected model: **Gradient Boosting (`HistGradientBoostingRegressor`) on `calendar_temp`** (calendar features plus the three city temperatures, 9 features).

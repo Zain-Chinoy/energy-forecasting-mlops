@@ -1,5 +1,7 @@
 """Central configuration shared by data prep, training and the API."""
 
+import getpass
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -71,7 +73,17 @@ FEATURE_SETS: dict[str, list[str]] = {
     "all_features": CALENDAR_COLS + WEATHER_COLS,
 }
 
-MLFLOW_TRACKING_URI = f"sqlite:///{(ROOT / 'mlflow.db').as_posix()}"
+# Local by default (SQLite). To log to the team's shared Databricks MLflow server set
+#   MLFLOW_TRACKING_URI=databricks  DATABRICKS_HOST=...  DATABRICKS_TOKEN=...
+# in your shell (never commit the token). See README "Shared MLflow server".
+MLFLOW_TRACKING_URI = os.environ.get("MLFLOW_TRACKING_URI") or (
+    f"sqlite:///{(ROOT / 'mlflow.db').as_posix()}"
+)
 MLFLOW_ARTIFACT_ROOT = (ROOT / "mlartifacts").as_uri()
-MLFLOW_EXPERIMENT = "energy-demand-forecasting"
+MLFLOW_EXPERIMENT = os.environ.get("MLFLOW_EXPERIMENT_NAME") or (
+    "energy-demand-forecasting"
+    if MLFLOW_TRACKING_URI.startswith(("sqlite:", "file:"))
+    else "/Shared/energy-forecasting"  # Databricks needs an absolute workspace path
+)
+MLFLOW_OWNER = os.environ.get("MLFLOW_OWNER") or getpass.getuser()  # tags every run
 REGISTERED_MODEL_NAME = "energy-demand-regressor"
