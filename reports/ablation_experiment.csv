@@ -1,0 +1,15 @@
+run,removed,n_features,cv_rmse,test_rmse,shift2020_rmse,cv_rmse_increase
+full,none,10,50.31,67.3,157.6,0.0
+drop_group_calendar,calendar,4,129.02,133.51,193.91,78.71
+drop_hour,hour,9,89.11,95.18,172.52,38.8
+drop_trend_days,trend_days,9,77.32,92.83,157.8,27.01
+drop_group_trend,trend,9,77.32,92.83,157.8,27.01
+drop_holiday,holiday,9,74.12,77.34,166.89,23.81
+drop_dayofweek,dayofweek,9,57.75,73.18,159.15,7.44
+drop_group_temperature,temperature,7,56.35,70.42,154.63,6.04
+drop_T2M_toc,T2M_toc,9,52.51,70.52,155.12,2.2
+drop_month,month,9,51.56,72.72,158.32,1.25
+drop_T2M_dav,T2M_dav,9,50.6,66.95,157.12,0.29
+drop_T2M_san,T2M_san,9,50.32,67.21,157.34,0.01
+drop_is_weekend,is_weekend,9,50.31,67.3,157.6,0.0
+drop_school,school,9,50.08,66.55,158.29,-0.23

@@ -1,0 +1,10 @@
+feature,reference_mean,current_mean,shift_sd,out_of_range_pct,status
+month,6.1971,3.4444,-0.802,0.0,warning
+school,0.7226,0.6068,-0.259,0.0,ok
+T2M_dav,24.7077,25.1352,0.176,0.0,ok
+T2M_san,26.9183,27.4463,0.174,0.0,ok
+T2M_toc,27.3825,27.5839,0.119,0.0,ok
+holiday,0.0628,0.0674,0.019,0.0,ok
+is_weekend,0.2866,0.2811,-0.012,0.0,ok
+dayofweek,3.003,3.0005,-0.001,0.0,ok
+hour,11.5003,11.4973,-0.0,0.0,ok
