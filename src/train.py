@@ -6,9 +6,9 @@ Usage:
     python -m src.train --quick     # tiny smoke run
 
 Experiment plan (all tracked in one MLflow experiment):
-    1. exploration           baseline + 3 model types x 8 feature sets, each scored with
+    1. exploration           baseline + 5 model types x 9 feature sets, each scored with
                              time-series cross-validation on the TRAINING period only
-    2. hyperparameter_search random search for the best (model, feature set); one child
+    2. hyperparameter_search random search for the top-K model types; one child
                              run per candidate
     3. final_model           refit the winner on all training data, evaluate ONCE on the
                              held-out test period, log plots, signature and the model
@@ -38,9 +38,13 @@ import sklearn  # noqa: E402
 from mlflow.models import infer_signature  # noqa: E402
 from sklearn.compose import ColumnTransformer  # noqa: E402
 from sklearn.dummy import DummyRegressor  # noqa: E402
-from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor  # noqa: E402
+from sklearn.ensemble import (  # noqa: E402
+    ExtraTreesRegressor,
+    HistGradientBoostingRegressor,
+    RandomForestRegressor,
+)
 from sklearn.inspection import permutation_importance  # noqa: E402
-from sklearn.linear_model import LinearRegression  # noqa: E402
+from sklearn.linear_model import LinearRegression, Ridge  # noqa: E402
 from sklearn.metrics import (  # noqa: E402
     mean_absolute_error,
     mean_absolute_percentage_error,
@@ -62,6 +66,24 @@ BASELINE = "baseline_mean"
 MODEL_SPECS: dict[str, dict] = {
     BASELINE: {"defaults": {}, "search_space": {}},
     "linear_regression": {"defaults": {}, "search_space": {}},
+    "ridge": {
+        "defaults": {"alpha": 1.0},
+        "search_space": {"alpha": [0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]},
+    },
+    "extra_trees": {
+        "defaults": {
+            "n_estimators": 100,
+            "max_depth": None,
+            "min_samples_leaf": 5,
+            "max_features": 0.8,
+        },
+        "search_space": {
+            "n_estimators": [100, 200, 300],
+            "max_depth": [10, 20, None],
+            "min_samples_leaf": [2, 5, 10, 20],
+            "max_features": [0.3, 0.5, 0.8, 1.0],
+        },
+    },
     "random_forest": {
         "defaults": {
             "n_estimators": 50,
@@ -86,15 +108,21 @@ MODEL_SPECS: dict[str, dict] = {
             "l2_regularization": 0.0,
         },
         "search_space": {
-            "learning_rate": [0.03, 0.05, 0.1, 0.2],
-            "max_iter": [200, 400, 600],
-            "max_depth": [None, 6, 10],
-            "min_samples_leaf": [20, 50, 100],
-            "l2_regularization": [0.0, 0.1, 1.0],
+            "learning_rate": [0.02, 0.03, 0.05, 0.1, 0.2],
+            "max_iter": [200, 400, 600, 800],
+            "max_depth": [None, 6, 10, 14],
+            "min_samples_leaf": [10, 20, 50, 100],
+            "l2_regularization": [0.0, 0.1, 1.0, 10.0],
         },
     },
 }
-TRAINABLE_MODELS = ["linear_regression", "random_forest", "hist_gradient_boosting"]
+TRAINABLE_MODELS = [
+    "linear_regression",
+    "ridge",
+    "random_forest",
+    "extra_trees",
+    "hist_gradient_boosting",
+]
 
 
 # ----------------------------------------------------------------------------- models
@@ -103,7 +131,7 @@ def build_model(model_type: str, features: list[str], params: dict | None = None
     p = {**MODEL_SPECS[model_type]["defaults"], **(params or {})}
     if model_type == BASELINE:
         return DummyRegressor(strategy="mean")
-    if model_type == "linear_regression":
+    if model_type in ("linear_regression", "ridge"):
         cat = [c for c in CATEGORICAL_COLS if c in features]
         num = [c for c in features if c not in cat]
         prep = ColumnTransformer(
@@ -112,9 +140,12 @@ def build_model(model_type: str, features: list[str], params: dict | None = None
                 ("num", StandardScaler(), num),
             ]
         )
-        return Pipeline([("prep", prep), ("model", LinearRegression())])
+        regressor = LinearRegression() if model_type == "linear_regression" else Ridge(**p)
+        return Pipeline([("prep", prep), ("model", regressor)])
     if model_type == "random_forest":
         return RandomForestRegressor(**p, random_state=config.RANDOM_STATE, n_jobs=-1)
+    if model_type == "extra_trees":
+        return ExtraTreesRegressor(**p, random_state=config.RANDOM_STATE, n_jobs=-1)
     if model_type == "hist_gradient_boosting":
         return HistGradientBoostingRegressor(**p, random_state=config.RANDOM_STATE)
     raise ValueError(f"Unknown model type: {model_type}")
@@ -270,11 +301,17 @@ def explore(X, y, cv, common_tags, feature_sets, models) -> pd.DataFrame:
     return results
 
 
+def top_models(results: pd.DataFrame, k: int) -> pd.DataFrame:
+    """The ``k`` best exploration rows with distinct model types (baseline excluded)."""
+    ranked = results[results.model_type != BASELINE].sort_values("cv_rmse_mean")
+    return ranked.drop_duplicates("model_type").head(max(k, 1))
+
+
 def hyperparameter_search(best, features, X, y, cv, common_tags, n_iter) -> pd.DataFrame:
     """Stage 2: random search for the winning (model, feature set); child run per candidate."""
     space = MODEL_SPECS[best.model_type]["search_space"]
     rows = []
-    with mlflow.start_run(run_name="hyperparameter_search"):
+    with mlflow.start_run(run_name=f"hyperparameter_search__{best.model_type}"):
         mlflow.set_tags(
             {
                 **common_tags,
@@ -291,7 +328,7 @@ def hyperparameter_search(best, features, X, y, cv, common_tags, n_iter) -> pd.D
                 rows.append(
                     run_config(
                         "search",
-                        f"search_{i:02d}",
+                        f"search_{best.model_type}_{i:02d}",
                         best.model_type,
                         best.feature_set,
                         features,
@@ -302,7 +339,13 @@ def hyperparameter_search(best, features, X, y, cv, common_tags, n_iter) -> pd.D
                         common_tags,
                     )
                 )
-                logger.info("  search_%02d cv_rmse=%8.2f %s", i, rows[-1]["cv_rmse_mean"], params)
+                logger.info(
+                    "  search_%s_%02d cv_rmse=%8.2f %s",
+                    best.model_type,
+                    i,
+                    rows[-1]["cv_rmse_mean"],
+                    params,
+                )
         results = pd.DataFrame(rows)
         if len(results):
             mlflow.log_metric("best_search_cv_rmse", float(results.cv_rmse_mean.min()))
@@ -396,6 +439,7 @@ def run_training(
     tracking_uri: str = config.MLFLOW_TRACKING_URI,
     artifact_root: str = config.MLFLOW_ARTIFACT_ROOT,
     n_iter: int = 8,
+    search_top_k: int = 2,
     cv_splits: int = 5,
     cv_test_days: int = 90,
     quick: bool = False,
@@ -448,18 +492,29 @@ def run_training(
         "Best so far: %s on %s (cv_rmse=%.2f)", best.model_type, best.feature_set, best.cv_rmse_mean
     )
 
-    logger.info("Stage 2/3: hyperparameter search for %s", best.model_type)
-    search = hyperparameter_search(best, best_features, X_train, y_train, cv, common_tags, n_iter)
+    candidates = top_models(results, search_top_k)
+    logger.info("Stage 2/3: hyperparameter search for %s", ", ".join(candidates.model_type))
+    searches = [
+        hyperparameter_search(
+            cand, feature_sets[cand.feature_set], X_train, y_train, cv, common_tags, n_iter
+        )
+        for _, cand in candidates.iterrows()
+    ]
+    searches = [x for x in searches if len(x)]
+    search = pd.concat(searches, ignore_index=True) if searches else pd.DataFrame()
     chosen_params, chosen_cv = dict(best.params), best.to_dict()
     search_view = pd.DataFrame()
     if len(search):
         search_view = search.assign(params=search["params"].map(json.dumps)).drop(
-            columns=["run_id", "fit_time_s", "model_type", "feature_set", "n_features"]
+            columns=["run_id", "fit_time_s", "n_features"]
         )
-        search_view = search_view[["params", *[c for c in search_view if c != "params"]]]
+        first = ["model_type", "feature_set", "params"]
+        search_view = search_view[[*first, *[c for c in search_view if c not in first]]]
         search_view.to_csv(reports_dir / "search_results.csv", index=False)
         top = search.nsmallest(1, "cv_rmse_mean").iloc[0]
         if top.cv_rmse_mean < best.cv_rmse_mean:
+            best = top  # a searched candidate (possibly another model type) beats the default
+            best_features = feature_sets[best.feature_set]
             chosen_params, chosen_cv = dict(top.params), top.to_dict()
 
     logger.info("Stage 3/3: final fit and one-time evaluation on the test period")
@@ -594,14 +649,32 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )
-    parser.add_argument("--n-iter", type=int, default=8, help="random-search candidates")
+    parser.add_argument("--n-iter", type=int, default=8, help="random-search candidates per model")
+    parser.add_argument(
+        "--search-top-k",
+        type=int,
+        default=2,
+        help="tune the K best model types from exploration (default 2)",
+    )
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=None,
+        help="write model files and reports here instead of models/ and reports/ "
+        "(use this for personal experiment runs so tracked files stay untouched)",
+    )
     parser.add_argument("--cv-splits", type=int, default=5)
     parser.add_argument("--quick", action="store_true", help="tiny smoke run")
     parser.add_argument("--no-register", action="store_true", help="skip the MLflow model registry")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
+    extra = {}
+    if args.out_dir is not None:
+        extra = {"models_dir": args.out_dir / "models", "reports_dir": args.out_dir / "reports"}
     run_training(
+        **extra,
         n_iter=args.n_iter,
+        search_top_k=args.search_top_k,
         cv_splits=args.cv_splits,
         quick=args.quick,
         register=not args.no_register,
