@@ -21,7 +21,3 @@
 - Choosing the Panama dataset, the feature sets to compare, the Project Focus (MLflow experimentation and explainability) and Render as the platform.
 - Running and deploying the service, recording the demo and writing our reflections.
 - Final milestone examples of AI output we had to fix: AI-written training code failed our `ruff format` check in CI until we reformatted it; a test that listed the allowed feature columns still assumed the old feature list and failed when the new model was trained; our own expectation that all three temperature features would reach `alert` in a mixed demo run was wrong (the window held normal and hot requests, so one correctly stayed at `warning`); and README snippets pasted into the wrong place were caught and corrected before committing.
-
-## Limits
-
-AI-written code can look correct and still be wrong. We treated it like code from a classmate: read it, run it, test it, and only then merge it.
