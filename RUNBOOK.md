@@ -97,7 +97,7 @@ Returns the request count, error count, average and maximum latency (in millisec
 | `/stats` shows zeros | The service restarted or woke from sleep. Send some requests and check again. |
 | `GET /health` shows `"model_loaded": false` or `/predict` returns 503 | `models/model.joblib` or `models/model_meta.json` is missing from the image. Check that `models/` is committed and not listed in `.dockerignore`. |
 | `/explain` returns 503 | `models/background.json` is missing. Regenerate it with `python -m src.explain` (needs `data/processed/train.csv` from `python -m src.prepare_data`) and commit it. |
-| `/explain` is slower than `/predict` | Expected. It evaluates the model on 51,200 rows for exact Shapley values (well under a second locally, longer on a free instance). |
+| `/explain` is slower than `/predict` | Expected. It evaluates the model on 51,200 rows for exact Shapley values (about 5 s on Render's free instance). |
 | CI `build` job fails but tests pass | Reproduce with `docker build -t energy-api .` locally and read the failing step. |
 
 ## 7. After grading
