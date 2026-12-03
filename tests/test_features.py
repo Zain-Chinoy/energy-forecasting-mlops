@@ -21,3 +21,11 @@ def test_time_features_do_not_modify_input():
     df = pd.DataFrame({"datetime": ["2019-07-01 00:00:00"]})
     add_time_features(df)
     assert list(df.columns) == ["datetime"]
+
+
+def test_trend_days_counts_days_since_origin():
+    out = add_time_features(
+        pd.DataFrame({"datetime": ["2015-01-03 00:00:00", "2015-01-04 12:00:00"]})
+    )
+    assert out.loc[0, "trend_days"] == 0
+    assert out.loc[1, "trend_days"] == 1.5
