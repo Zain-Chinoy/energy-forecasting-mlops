@@ -234,6 +234,29 @@ We go deep on two areas instead of wide.
 - **Limits:** the explanation describes the model, not real-world causes. Features that move together (for example the three city temperatures) share credit, and some feature combinations tested during the calculation can be unusual. `/explain` is much slower than `/predict` because it evaluates the model 25,600 times per request: roughly 0.2 s on a fast machine, 0.6 s on a student laptop and about 2 s on Render's free instance in our tests, against a few to 70 ms for `/predict`.
 - **Next steps:** show the contributions as a chart in the final demo and add drift monitoring that compares incoming data with the training sample, motivated by the 2020 results.
 
+### Focus 3: feature ablation and why 2020 breaks the model
+
+Two scripts, both logging to MLflow (`stage = ablation` and `stage = drift_analysis`) with an `owner` tag:
+
+- `python -m src.experiment_ablation` retrains the same model with one feature, or one group of features, removed. The rise in cross-validated RMSE shows what each part is worth.
+- `python -m src.analysis_2020` fits the model on the training period, reports RMSE and bias for every month of the test half-year and of 2020, and compares the 2020 inputs with the training inputs using `src/drift.py` (shift of the mean in training standard deviations, and the share of values outside the training range).
+
+**Ablation** (gradient boosting on `calendar_temp_trend`, full-set CV RMSE 50.3 MWh):
+
+| Removed | CV RMSE increase (MWh) |
+|---|---|
+| all calendar features | +78.7 |
+| `hour` | +38.8 |
+| `trend_days` | +27.0 |
+| `holiday` | +23.8 |
+| `dayofweek` | +7.4 |
+| all three temperatures | +6.0 |
+| `month`, single temperatures, `is_weekend`, `school` | about 0 to +2 |
+
+Hour of day, the long-run trend and holidays carry most of the signal. Temperature helps, but much less than the calendar. `is_weekend` and `school` add nothing once the other calendar features are present.
+
+**2020 analysis.** Weather inputs in 2020 look like the training data (temperature means move by under 0.2 standard deviations, nothing is out of range). The `month` feature flags only because 2020 covers January to June. Yet the error explodes from March: monthly RMSE rises from 53-105 MWh to 233 MWh in April and the bias reaches -182 MWh (demand far below the forecast). This is *concept drift*: the inputs look normal, but the link between inputs and demand changed (COVID-19 lockdown). Input monitoring alone would not catch it, so a production system also needs to compare forecasts with measured demand once it arrives. Results are in `reports/ablation_experiment.csv`, `reports/drift_2020_monthly.csv` and `reports/drift_2020_inputs.csv`.
+
 ## Tests and CI
 
 `pytest` runs 67 tests covering feature engineering, data preparation (duplicates, missing values, out-of-range values, long gaps, chronological split), model loading and prediction sanity (including "the model beats the baseline"), the API (valid and invalid requests, 503 when the model is missing, `/docs`), request monitoring (counts, latency, errors, thread safety), the explanations (exact Shapley values against a known closed form, contributions that add up) and an end-to-end quick training run. `ruff check .` and `ruff format --check .` pass.
