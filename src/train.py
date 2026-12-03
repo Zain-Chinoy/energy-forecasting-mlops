@@ -530,9 +530,7 @@ def run_training(
             # the model registry is only used with the local store (hosted registries
             # have their own naming rules)
             registered_model_name=(
-                config.REGISTERED_MODEL_NAME
-                if register and not is_remote(tracking_uri)
-                else None
+                config.REGISTERED_MODEL_NAME if register and not is_remote(tracking_uri) else None
             ),
         )
 
