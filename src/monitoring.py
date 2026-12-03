@@ -12,7 +12,9 @@ import time
 from collections import defaultdict
 from dataclasses import dataclass
 
-IGNORED_PATHS = frozenset({"/health", "/stats", "/docs", "/redoc", "/openapi.json", "/favicon.ico"})
+IGNORED_PATHS = frozenset(
+    {"/health", "/stats", "/drift", "/docs", "/redoc", "/openapi.json", "/favicon.ico"}
+)
 UNMATCHED = "unmatched"  # requests that hit no route (404s), grouped to keep the output small
 
 

@@ -95,6 +95,7 @@ curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -
 | `POST /explain` | Same input as `/predict`. Returns the prediction plus how much each feature pushed it above or below typical demand (see Project Focus). |
 | `POST /explain/chart` | Same input. Returns the explanation as an SVG bar chart (open the file in a browser). Blue bars raise demand, orange bars lower it. |
 | `GET /stats` | Request count, error count, average and maximum latency, per endpoint (see Monitoring) |
+| `GET /drift` | Compares recent requests with the training data and flags input drift per feature (see Monitoring) |
 | `GET /health` | Liveness and whether the model is loaded (used by Docker and Render) |
 | `GET /model-info` | Selected model, features, parameters and metrics |
 | `GET /docs` | Auto-generated interactive documentation |
@@ -131,6 +132,18 @@ The API accepts all raw inputs and derives `hour`, `dayofweek`, `month` and `is_
 ```
 
 Every request is also written to the log as one line (`POST /predict -> 200 in 12.3 ms`). Health checks, `/stats` and `/docs` are not counted, so platform health pings do not hide real traffic. The counters live in memory and reset when the service restarts or (on Render's free tier) wakes from sleep.
+
+### Drift monitoring (`GET /drift`)
+
+`GET /drift` answers one question: *do the requests the service has received lately still look like the data the model was trained on?* The service keeps the model inputs of the last 500 requests (`/predict`, `/explain` and `/explain/chart`) in memory and compares them with the 50-row training sample stored in `models/background.json`. For each model feature it reports:
+
+- `shift_sd`: how far the mean of the recent requests moved away from the training mean, in training standard deviations;
+- `out_of_range_pct`: the share of recent values outside the training minimum..maximum;
+- a `status` (`ok`, `warning` from 0.5 sd or 20% out of range, `alert` from 1.0 sd or 50% out of range).
+
+The overall `status` is the worst feature status, features are listed most-drifted first, and the report says `insufficient_data` until 30 requests have arrived. Demo: `python examples/send_requests.py --scenario normal` gives `ok`; `--scenario hot` (temperatures about 5 C above training) gives `alert` on the three temperature features.
+
+Limits: only the inputs are watched. The 2020 analysis showed the larger danger, because the error exploded while the weather inputs looked normal (concept drift), so this check complements, and does not replace, comparing forecasts with the demand that is measured later. The reference sample is small (50 rows) and the window resets when the service restarts.
 
 ## Deployment (Render)
 

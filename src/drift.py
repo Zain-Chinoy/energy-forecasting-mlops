@@ -10,6 +10,9 @@ to explain in a demo and work with small samples, which is why they are used ins
 heavier tests. Only numpy and pandas are needed.
 """
 
+import threading
+from collections import deque
+
 import numpy as np
 import pandas as pd
 
@@ -65,3 +68,47 @@ def drift_report(
 def overall_status(report: list[dict]) -> str:
     """The worst status of any feature (``ok`` for an empty report)."""
     return max((r["status"] for r in report), key=SEVERITY.__getitem__, default="ok")
+
+
+MIN_REQUESTS = 30  # below this many recent requests the statistics are too noisy to report
+WINDOW_SIZE = 500
+
+
+class RecentRequests:
+    """Thread-safe window with the model-feature rows of the most recent requests."""
+
+    def __init__(self, features: list[str], maxlen: int = WINDOW_SIZE) -> None:
+        self.features = list(features)
+        self.maxlen = maxlen
+        self._rows: deque[dict] = deque(maxlen=maxlen)
+        self._lock = threading.Lock()
+
+    def record(self, row: dict) -> None:
+        with self._lock:
+            self._rows.append({f: float(row[f]) for f in self.features})
+
+    def frame(self) -> pd.DataFrame:
+        with self._lock:
+            rows = list(self._rows)
+        return pd.DataFrame(rows, columns=self.features)
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._rows)
+
+
+def live_drift(
+    reference: pd.DataFrame, recent: RecentRequests, min_requests: int = MIN_REQUESTS
+) -> dict:
+    """Compare recent requests with the training sample. Used by ``GET /drift``."""
+    n_recent = len(recent)
+    base = {
+        "n_recent": n_recent,
+        "min_requests": min_requests,
+        "window_size": recent.maxlen,
+        "reference_rows": len(reference),
+    }
+    if n_recent < min_requests:
+        return {**base, "status": "insufficient_data", "features": []}
+    report = drift_report(reference, recent.frame(), recent.features)
+    return {**base, "status": overall_status(report), "features": report}

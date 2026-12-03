@@ -57,6 +57,11 @@ def _feature_frame(bundle: ModelBundle, payload: dict) -> pd.DataFrame:
     return frame[bundle.features]
 
 
+def feature_row(bundle: ModelBundle, payload: dict) -> dict:
+    """The model's input features for one request (used by the drift monitor)."""
+    return _feature_frame(bundle, payload).iloc[0].to_dict()
+
+
 def predict_one(bundle: ModelBundle, payload: dict) -> float:
     """Predict national demand (MWh) for one request payload.
 
