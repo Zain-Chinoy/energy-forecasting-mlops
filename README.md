@@ -8,7 +8,7 @@ A reproducible pipeline that trains and serves a regression model predicting **h
 flowchart LR
     A[Raw CSV<br/>data/raw] --> B[prepare_data.py<br/>clean, validate, split]
     B --> C[(train / test /<br/>2020 shift CSVs)]
-    C --> D[train.py<br/>3 models x 8 feature sets<br/>time-series CV + search]
+    C --> D[train.py<br/>5 models x 9 feature sets<br/>time-series CV + search]
     D --> E[(MLflow<br/>runs, metrics, plots,<br/>registry)]
     D --> F[models/model.joblib<br/>+ model_meta.json]
     F --> G[FastAPI app.py<br/>/predict /health /docs]
@@ -154,9 +154,15 @@ All runs go to one experiment (`energy-demand-forecasting`, SQLite backend, 36 r
 
 | Stage | Runs | What happens |
 |---|---|---|
-| `exploration` | 1 parent + 25 children | A mean-prediction baseline, then **3 model types** (Linear Regression, Random Forest, Gradient Boosting) x **8 feature sets**. Each is scored with 5-fold expanding-window time-series cross-validation on the training period only. |
-| `hyperparameter_search` | 1 parent + 8 children | Random search for the winning model and feature set, one child run per candidate. |
+| `exploration` | 1 parent + 25 children | A mean-prediction baseline, then **5 model types** (Linear Regression, Ridge, Random Forest, Extra Trees, Gradient Boosting) x **9 feature sets** (including the `trend_days` set). Each is scored with 5-fold expanding-window time-series cross-validation on the training period only. |
+| `hyperparameter_search__<model>` | 1 parent + 8 children per model | Random search for the **two best model types** (`--search-top-k`, default 2) on their best feature set, one child run per candidate. The best candidate overall is refitted as the final model. |
 | `final_model` | 1 | Refit the winner on all training data, evaluate **once** on the test period, log plots, the model with signature and input example, and register it in the MLflow Model Registry. |
+
+Personal experiment runs (for example to log to the shared server) should not overwrite the tracked model files. Use `--out-dir`:
+
+```bash
+python -m src.train --no-register --out-dir experiment_out   # files go to experiment_out/, which is git-ignored
+```
 
 Every run logs its parameters (model type, feature set, feature list, hyperparameters), several metrics (RMSE as the primary metric, plus MAE, R2 and MAPE), and tags (stage, model type, feature set, dataset, row counts). The final run adds the plots and the data validation report as artifacts.
 
