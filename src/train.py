@@ -154,8 +154,17 @@ def cv_scores(model, X: pd.DataFrame, y: pd.Series, cv) -> dict[str, float]:
 
 
 # ------------------------------------------------------------------------- mlflow runs
+def is_remote(tracking_uri: str) -> bool:
+    """True for a shared/hosted server (e.g. Databricks), False for local SQLite/file stores."""
+    return not tracking_uri.startswith(("sqlite:", "file:"))
+
+
 def setup_mlflow(tracking_uri: str, artifact_root: str) -> None:
     mlflow.set_tracking_uri(tracking_uri)
+    if is_remote(tracking_uri):
+        # The hosted server decides where artifacts live; just select/create the experiment.
+        mlflow.set_experiment(config.MLFLOW_EXPERIMENT)
+        return
     if mlflow.get_experiment_by_name(config.MLFLOW_EXPERIMENT) is None:
         mlflow.create_experiment(config.MLFLOW_EXPERIMENT, artifact_location=artifact_root)
     mlflow.set_experiment(config.MLFLOW_EXPERIMENT)
@@ -421,6 +430,7 @@ def run_training(
         "test_rows": str(len(test)),
         "train_period": train_period,
         "author": "mlops-project-team",
+        "owner": config.MLFLOW_OWNER,
     }
     figures_dir = reports_dir / "figures"
     reports_dir.mkdir(parents=True, exist_ok=True)
@@ -517,7 +527,13 @@ def run_training(
             # skops (the default) refuses HistGradientBoosting trees as "untrusted";
             # the model is produced by this script, so cloudpickle is fine here.
             serialization_format=mlflow.sklearn.SERIALIZATION_FORMAT_CLOUDPICKLE,
-            registered_model_name=config.REGISTERED_MODEL_NAME if register else None,
+            # the model registry is only used with the local store (hosted registries
+            # have their own naming rules)
+            registered_model_name=(
+                config.REGISTERED_MODEL_NAME
+                if register and not is_remote(tracking_uri)
+                else None
+            ),
         )
 
         models_dir.mkdir(parents=True, exist_ok=True)
