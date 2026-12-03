@@ -15,7 +15,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from src import config
 from src.chart import contributions_svg
-from src.model import ModelBundle, explain_one, load_bundle, predict_one
+from src.drift import RecentRequests, live_drift
+from src.model import ModelBundle, explain_one, feature_row, load_bundle, predict_one
 from src.monitoring import IGNORED_PATHS, UNMATCHED, RequestStats, get_request_logger
 
 logger = logging.getLogger("api")
@@ -104,14 +105,44 @@ class ExplanationResponse(BaseModel):
     model_type: str
 
 
+class FeatureDrift(BaseModel):
+    feature: str
+    reference_mean: float = Field(..., description="Mean in the training sample")
+    current_mean: float = Field(..., description="Mean over the recent requests")
+    shift_sd: float = Field(..., description="Mean shift in training standard deviations")
+    out_of_range_pct: float = Field(
+        ..., description="% of recent values outside the training minimum..maximum"
+    )
+    status: str = Field(..., description="ok, warning or alert")
+
+
+class DriftResponse(BaseModel):
+    """Do recent requests still look like the data the model was trained on?"""
+
+    status: str = Field(
+        ..., description="insufficient_data, ok, warning or alert (the worst feature status)"
+    )
+    n_recent: int = Field(..., description="Requests in the window (predict, explain, chart)")
+    min_requests: int
+    window_size: int
+    reference_rows: int = Field(..., description="Size of the training sample used as reference")
+    features: list[FeatureDrift] = Field(..., description="Most drifted first")
+    note: str = (
+        "Inputs only: this cannot see changes in how demand responds to the inputs. "
+        "Window resets when the service restarts."
+    )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Load the model once at startup (the service still starts if it is missing)."""
     try:
         app.state.bundle = load_bundle()
+        app.state.recent = RecentRequests(app.state.bundle.features)
         logger.info("Loaded model: %s", app.state.bundle.meta["model_type"])
     except FileNotFoundError as exc:
         app.state.bundle = None
+        app.state.recent = None
         logger.error("%s", exc)
     yield
 
@@ -160,6 +191,13 @@ def get_bundle(request: Request) -> ModelBundle:
 BundleDep = Annotated[ModelBundle, Depends(get_bundle)]
 
 
+def track_request(request: Request, bundle: ModelBundle, payload: "PredictionRequest") -> None:
+    """Remember this request's model features for the /drift check."""
+    recent = request.app.state.recent
+    if recent is not None:
+        recent.record(feature_row(bundle, payload.model_dump()))
+
+
 @app.get("/", tags=["info"])
 def root() -> dict:
     return {
@@ -169,6 +207,7 @@ def root() -> dict:
         "explain": "POST /explain",
         "explain_chart": "POST /explain/chart",
         "stats": "GET /stats",
+        "drift": "GET /drift",
     }
 
 
@@ -198,10 +237,21 @@ def stats(request: Request) -> dict:
     return request.app.state.stats.snapshot()
 
 
+@app.get("/drift", response_model=DriftResponse, tags=["monitoring"])
+def drift(request: Request, bundle: BundleDep) -> DriftResponse:
+    """Compare recent requests with the training data (mean shift and out-of-range share)."""
+    if bundle.background is None:
+        raise HTTPException(
+            status_code=503, detail="No training reference sample. Run `python -m src.explain`."
+        )
+    return DriftResponse(**live_drift(bundle.background, request.app.state.recent))
+
+
 @app.post("/predict", response_model=PredictionResponse, tags=["prediction"])
-def predict(payload: PredictionRequest, bundle: BundleDep) -> PredictionResponse:
+def predict(payload: PredictionRequest, bundle: BundleDep, request: Request) -> PredictionResponse:
     """Predict national electricity demand for the given hour and conditions."""
     value = predict_one(bundle, payload.model_dump())
+    track_request(request, bundle, payload)
     return PredictionResponse(
         predicted_demand_mwh=round(value, 2),
         model_type=bundle.meta["model_type"],
@@ -216,22 +266,24 @@ def predict(payload: PredictionRequest, bundle: BundleDep) -> PredictionResponse
     responses={200: {"content": {"image/svg+xml": {}}, "description": "Bar chart (SVG)"}},
     tags=["prediction"],
 )
-def explain_chart(payload: PredictionRequest, bundle: BundleDep) -> Response:
+def explain_chart(payload: PredictionRequest, bundle: BundleDep, request: Request) -> Response:
     """Same explanation as /explain, drawn as a bar chart. Open the SVG in a browser."""
     try:
         result = explain_one(bundle, payload.model_dump())
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    track_request(request, bundle, payload)
     return Response(content=contributions_svg(result), media_type="image/svg+xml")
 
 
 @app.post("/explain", response_model=ExplanationResponse, tags=["prediction"])
-def explain(payload: PredictionRequest, bundle: BundleDep) -> ExplanationResponse:
+def explain(payload: PredictionRequest, bundle: BundleDep, request: Request) -> ExplanationResponse:
     """Predict demand and show how much each feature pushed it above or below typical demand."""
     try:
         result = explain_one(bundle, payload.model_dump())
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    track_request(request, bundle, payload)
     return ExplanationResponse(
         predicted_demand_mwh=round(result["prediction_mwh"], 2),
         baseline_mwh=round(result["baseline_mwh"], 2),
