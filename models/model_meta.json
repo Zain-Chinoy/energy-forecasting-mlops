@@ -1,6 +1,6 @@
 {
   "model_type": "hist_gradient_boosting",
-  "feature_set": "calendar_temp",
+  "feature_set": "calendar_temp_trend",
   "features": [
     "hour",
     "dayofweek",
@@ -10,41 +10,42 @@
     "school",
     "T2M_toc",
     "T2M_san",
-    "T2M_dav"
+    "T2M_dav",
+    "trend_days"
   ],
   "params": {
     "learning_rate": 0.03,
     "max_iter": 400,
-    "max_depth": null,
-    "min_samples_leaf": 20,
-    "l2_regularization": 1.0
+    "max_depth": 6,
+    "min_samples_leaf": 10,
+    "l2_regularization": 10.0
   },
   "cv": {
-    "cv_rmse_mean": 77.32082959402945,
-    "cv_rmse_std": 13.535286224524494,
-    "cv_mae_mean": 66.00284259846723,
-    "cv_r2_mean": 0.8230248460674993
+    "cv_rmse_mean": 49.625931373077854,
+    "cv_rmse_std": 6.017410675807584,
+    "cv_mae_mean": 36.49011338541997,
+    "cv_r2_mean": 0.9281314077813917
   },
   "test": {
-    "test_rmse": 92.82994577039588,
-    "test_mae": 77.73572676759441,
-    "test_r2": 0.754723953297786,
-    "test_mape_pct": 6.2213995374974385,
+    "test_rmse": 66.83370845856871,
+    "test_mae": 52.54357184858035,
+    "test_r2": 0.872863554866734,
+    "test_mape_pct": 4.201871693741113,
     "baseline_test_rmse": 197.6412378313983,
-    "rmse_improvement_vs_baseline_pct": 53.03108461120535
+    "rmse_improvement_vs_baseline_pct": 66.18433015705837
   },
   "shift_2020": {
-    "shift2020_rmse": 157.79626664247522,
-    "shift2020_mae": 125.27500575652363,
-    "shift2020_r2": 0.19708096264862696,
-    "shift2020_mape_pct": 10.731221187911968
+    "shift2020_rmse": 158.4399101481229,
+    "shift2020_mae": 119.7163495725305,
+    "shift2020_r2": 0.19051746627015254,
+    "shift2020_mape_pct": 10.486534714743083
   },
   "dataset": "panama_electricity_load",
   "train_rows": 39359,
   "test_rows": 4416,
-  "mlflow_run_id": "7ce77629edaf49859452b7c2ee2b63c2",
-  "mlflow_experiment": "energy-demand-forecasting",
-  "trained_at_utc": "2026-11-05T07:38:26+00:00",
+  "mlflow_run_id": "d7c0bfcf5765424eb29560db30cf772b",
+  "mlflow_experiment": "/Shared/energy-forecasting",
+  "trained_at_utc": "2026-12-03T12:52:09+00:00",
   "sklearn_version": "1.9.1",
-  "python_version": "3.12.3"
+  "python_version": "3.14.7"
 }

@@ -8,7 +8,7 @@ Method (interventional Shapley values, computed exactly):
     * ``v(S)`` = average model prediction when the features in subset S take the requested
       values and all other features are taken from a background row.
     * The contribution of a feature is its Shapley value over all subsets of the features.
-      With 9 features this needs 2**9 = 512 subsets x 50 background rows = 25,600 model
+      With 10 features this needs 2**10 = 1,024 subsets x 50 background rows = 51,200 model
       evaluations, which is a single vectorised ``predict`` call.
 
 No extra library (such as ``shap``) is needed, so the Docker image stays small. Models with
