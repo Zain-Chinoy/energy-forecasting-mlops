@@ -10,7 +10,7 @@
 
 ## How we checked the output
 
-- Pull requests were reviewed by a teammate other than the author in Milestones 1 and 2. In the final milestone some were merged first to meet the deadline and reviewed afterwards (see `CONTRIBUTION.md`).
+- Pull requests were merged by their authors once CI passed; we did not run a formal peer-review rotation, and only one pull request was reviewed by a teammate (see `CONTRIBUTION.md`). The AI output was checked by running it and by the tests, as listed below.
 - `pytest` (112 tests) and `ruff` run locally and in GitHub Actions on every push.
 - Numbers quoted in the README (metrics, the 2020 demand drop of about 12%) were recomputed from the data, not taken from the AI's text. One earlier AI-written figure of 15% was wrong and was corrected.
 - The `/explain` code is tested against a model whose Shapley values are known exactly, and contributions are tested to add up to the prediction.
@@ -21,7 +21,6 @@
 - Choosing the Panama dataset, the feature sets to compare, the Project Focus (MLflow experimentation and explainability) and Render as the platform.
 - Running and deploying the service, recording the demo and writing our reflections.
 - Final milestone examples of AI output we had to fix: AI-written training code failed our `ruff format` check in CI until we reformatted it; a test that listed the allowed feature columns still assumed the old feature list and failed when the new model was trained; our own expectation that all three temperature features would reach `alert` in a mixed demo run was wrong (the window held normal and hot requests, so one correctly stayed at `warning`); and README snippets pasted into the wrong place were caught and corrected before committing.
-- _Each member: add one or two examples of your own where you changed, rejected or fixed AI output._
 
 ## Limits
 
