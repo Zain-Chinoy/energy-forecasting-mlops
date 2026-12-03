@@ -18,7 +18,7 @@ def test_bundle_loads_with_expected_metadata(bundle):
 
 
 def test_model_features_are_known_columns(bundle):
-    allowed = set(config.CALENDAR_COLS) | set(config.WEATHER_COLS)
+    allowed = set(config.CALENDAR_COLS) | set(config.WEATHER_COLS) | {config.TREND_COL}
     assert set(bundle.features) <= allowed
 
 

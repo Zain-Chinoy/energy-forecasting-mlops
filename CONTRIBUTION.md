@@ -1,4 +1,4 @@
-# Contributions: Milestones 1 and 2
+# Contributions: Milestones 1 and 2 and final submission
 
 ## Team
 
@@ -103,6 +103,44 @@ The `/explain` and `/stats` code share `src/app.py` and `src/model.py`, so both 
 
 ---
 
+# Final submission (shared MLflow, model search, drift)
+
+The final work was split into three workstreams again. Every member logged runs to the same shared MLflow server (Databricks Free Edition, experiment `/Shared/energy-forecasting`), and each run carries an `owner` tag so that it is clear who ran what. Work was tracked in GitHub issues and delivered in pull requests on `feat/` branches.
+
+## Work split
+
+| Workstream | Owner | Main files | Tests | Branch |
+|---|---|---|---|---|
+| Shared MLflow server, trend feature, explanation chart, final model and release | Muhammad Zain Chinoy | `src/config.py` (MLflow settings, `trend_days`, `calendar_temp_trend`), `src/features.py`, `src/train.py` (remote tracking, owner tag), `src/experiment_trend.py`, `src/chart.py`, `/explain/chart` in `src/app.py`, retrained `models/` and `reports/`, version bump, tag `v3.0-final` | `tests/test_chart.py`, trend and feature-set cases | `feat/adopt-trend-model`, `feat/final-docs-v3` |
+| Wider model search | Areeba Salman | `src/train.py` (Ridge and Extra Trees, wider gradient boosting search space, search over the top-K model types, `--search-top-k`, `--out-dir`) | `tests/test_model_search.py` | `feat/model-search` |
+| Feature ablation, 2020 drift analysis and `/drift` | Abdullah Feroz | `src/experiment_ablation.py`, `src/analysis_2020.py`, `src/drift.py`, `GET /drift` in `src/app.py`, `src/model.py` (`feature_row`), `src/monitoring.py`, `examples/send_requests.py`, README Focus 3 and Drift monitoring sections | `tests/test_experiment_ablation.py`, `tests/test_analysis_2020.py`, `tests/test_drift.py`, `tests/test_drift_endpoint.py` (8) | `feat/ablation-and-drift-analysis`, `feat/drift-endpoint` |
+
+## Detailed tasks
+
+### Muhammad Zain Chinoy: shared MLflow, trend feature, chart, final model and release
+- Set up the shared MLflow server on Databricks Free Edition, added the three members, solved the personal-access-token permissions, and made `train.py` log to it from environment variables (`MLFLOW_TRACKING_URI`, `DATABRICKS_HOST`, `DATABRICKS_TOKEN`) with an `owner` tag. Tokens are never committed. Wrote the step-by-step setup guide (PDF) that Areeba and Abdullah used on their own laptops.
+- Added the `trend_days` feature and the `calendar_temp_trend` feature set, and the experiment `src/experiment_trend.py`, which showed that the trend lowers the test RMSE from 92.8 to 67.3 MWh.
+- Built `POST /explain/chart`: the contributions drawn as an SVG bar chart without extra libraries.
+- Retrained the final model on the shared server (gradient boosting on `calendar_temp_trend`, test RMSE 66.8 MWh), replaced the model files, fixed the test that listed the allowed feature columns, updated the README results, bumped the API to 3.0.0, redeployed on Render and created the tag `v3.0-final`.
+
+### Areeba Salman: wider model search
+- Added two model types (Ridge and Extra Trees) and a wider hyperparameter search for gradient boosting, so the exploration now compares 5 model types x 9 feature sets.
+- Changed the search stage to tune the top-K model types instead of one, and pick the overall best (`--search-top-k`), with parent runs named `hyperparameter_search__<model>` and child runs `search_<model>_<nn>`.
+- Added `--out-dir`, so experiments can write to a scratch folder instead of overwriting `models/` and `reports/`.
+- Ran the whole pipeline on the shared server from her own laptop (best CV RMSE 49.63, test RMSE 66.83) and wrote `tests/test_model_search.py`.
+
+### Abdullah Feroz: ablation, 2020 analysis and drift monitoring
+- Wrote `src/experiment_ablation.py`, which retrains the model with one feature or one feature group removed. Hour, the trend and holidays turned out to matter most; `school` and `is_weekend` add nothing.
+- Wrote `src/analysis_2020.py`: monthly error and bias for the test half-year and for 2020, and a comparison of the 2020 inputs with the training inputs. It showed that the inputs look normal while the error explodes from March 2020, which is concept drift, not input drift.
+- Built `GET /drift`: the service keeps the inputs of its last 500 requests and compares them with the training sample (shift in standard deviations and share outside the training range), with ok, warning and alert levels. Added `examples/send_requests.py` to demonstrate normal and hot traffic, the tests, and the README sections.
+- Ran his parts on the shared server from his own laptop (macOS).
+
+## Reviews
+
+Direct pushes to `main` are not allowed, and branches follow the `feat/`, `infra/`, `docs/` and `fix/` convention. In the final milestone, to finish on time, several pull requests were merged before another member had reviewed them. Review comments were added to those merged pull requests afterwards; they are on the pull request pages. CI was green on every merged pull request.
+
+---
+
 ## Individual reflections
 
 What each member built, what stood out, and what they learned.
@@ -113,14 +151,20 @@ What each member built, what stood out, and what they learned.
 
 **Milestone 2.** I built the `/explain` endpoint, which computes exact Shapley values so every prediction comes with a per-feature breakdown that adds up to the prediction. The most useful check was a test against a linear model, where the correct answer is known in closed form. I also learned that explaining a prediction is much more expensive than making one, because it evaluates the model about 25,000 times, and that the same service was about ten times slower on Render's free instance than on a fast laptop. Deploying on Render taught me that the free tier sleeps after 15 minutes and that the health check path has to match the app.
 
+**Final submission.** I set up the shared MLflow server so all three of us log to one experiment with an owner tag, and learned that access tokens need workspace-admin permission and must never be committed. The trend feature was the biggest single improvement (test RMSE 92.8 to 66.8 MWh), and the ablation by Abdullah confirmed why. I retrained and replaced the production model only after the tests passed, and found a test that still assumed the old feature list.
+
 ### Areeba Salman
 
 **Milestone 1.** I designed and ran the MLflow experiments, comparing three model types across eight feature sets and logging every run so the final choice is backed by evidence. The most surprising result was that adding humidity, rainfall and wind did not improve the model, and calendar features such as hour and day of week did most of the work. I learned that choosing the best model with cross-validation, and touching the test set only once, matters more than trying many options.
 
 **Milestone 2.** I wrote the Dockerfile and the `/stats` monitoring. The Dockerfile copies the requirements first so that the slow dependency install is cached, and it runs as a non-root user with a healthcheck, so `docker ps` shows `(healthy)`. For monitoring, I learned to exclude health checks and `/stats` itself from the counts, because platform pings would otherwise hide the real traffic. I also found that one pinned package did not install on Python 3.11 and had to be repinned, which showed me why the build must be tested in the same Python version as production.
 
+**Final submission.** I widened the model search: Ridge and Extra Trees, a larger gradient boosting search space and a search over the top two model types instead of one. I ran the full pipeline on the shared server from my own laptop, and learned that the best model type can change when a new feature is added (the trend), so the search should not be fixed to one model in advance.
+
 ### Abdullah Feroz
 
 **Milestone 1.** I built the FastAPI service and the test suite around the model. Strict Pydantic validation was the key part, because it rejects impossible inputs such as a temperature of 100 degrees before they reach the model. I also learned why we pin exact package versions and keep training and serving feature code in one place, so a saved model behaves the same everywhere it runs.
 
 **Milestone 2.** I wrote the GitHub Actions pipeline, the runbook and the documentation. The pipeline runs lint, the tests and a Docker build that starts the container and calls every endpoint, so each push is checked end to end rather than only by unit tests. I learned that CI is most useful when it tests the same thing that gets deployed, and that a runbook with a clear rollback step is what makes a deployment safe to change. Keeping the README, the test counts and the contribution file in step with the code was also a job of its own.
+
+**Final submission.** I built the ablation and the 2020 analysis and the `/drift` endpoint. The ablation showed which features really matter, and the 2020 analysis showed that input monitoring alone is not enough: the weather inputs in 2020 looked normal while the error exploded, so `/drift` can only catch input changes. I also learned to read my own expectations critically: I expected all three temperature features to reach `alert` in a mixed test run, but the window held both normal and hot requests, so one of them correctly stayed at `warning`.

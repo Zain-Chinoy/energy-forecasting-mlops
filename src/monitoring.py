@@ -78,5 +78,5 @@ class RequestStats:
                 }
                 for name, e in sorted(entries.items())
             },
-            "note": "Health checks, /stats and /docs are not counted. Resets on restart.",
+            "note": "Health checks, /stats, /drift and /docs are not counted. Resets on restart.",
         }

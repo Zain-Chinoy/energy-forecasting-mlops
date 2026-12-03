@@ -151,7 +151,7 @@ app = FastAPI(
     title="Energy Demand Forecasting API",
     description="Predicts hourly national electricity demand (MWh) for Panama "
     "from weather and calendar inputs.",
-    version="2.0.0",
+    version="3.0.0",
     lifespan=lifespan,
 )
 app.state.stats = RequestStats()

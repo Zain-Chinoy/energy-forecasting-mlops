@@ -1,6 +1,6 @@
-# Energy Demand Forecasting: MLOps Project (Milestones 1 and 2)
+# Energy Demand Forecasting: MLOps Project (final submission)
 
-A reproducible pipeline that trains and serves a regression model predicting **hourly national electricity demand (MWh) for Panama** from weather and calendar inputs. Milestone 1 covers data preparation, tracked experiments in MLflow, a validated FastAPI service and automated tests. Milestone 2 adds a Docker image, CI on GitHub Actions, deployment on Render, request monitoring (`/stats`) and prediction explanations (`/explain`).
+A reproducible pipeline that trains and serves a regression model predicting **hourly national electricity demand (MWh) for Panama** from weather and calendar inputs. Milestone 1 covers data preparation, tracked experiments in MLflow, a validated FastAPI service and automated tests. Milestone 2 adds a Docker image, CI on GitHub Actions, deployment on Render, request monitoring (`/stats`) and prediction explanations (`/explain`). The final submission adds a shared MLflow server, a time-trend feature, a wider model search, a feature ablation with a 2020 drift analysis, an explanation chart (`/explain/chart`) and input-drift monitoring (`/drift`).
 
 ## Architecture
 
@@ -53,7 +53,7 @@ python -m src.prepare_data         # clean, validate, split -> data/processed/
 python -m src.train                # full experiment plan, about 5 minutes
 mlflow ui --backend-store-uri sqlite:///mlflow.db    # http://127.0.0.1:5000
 uvicorn src.app:app --reload       # http://127.0.0.1:8000/docs
-pytest                             # 67 tests
+pytest                             # 112 tests
 ruff check .                       # lint
 ```
 
@@ -86,7 +86,7 @@ curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -
 
 ```json
 {"predicted_demand_mwh": 1501.66, "unit": "MWh", "model_type": "hist_gradient_boosting",
- "feature_set": "calendar_temp", "mlflow_run_id": "..."}
+ "feature_set": "calendar_temp_trend", "mlflow_run_id": "..."}
 ```
 
 | Endpoint | Purpose |
@@ -131,7 +131,7 @@ The API accepts all raw inputs and derives `hour`, `dayofweek`, `month` and `is_
                  "/explain": {"count": 2, "errors": 0, "avg_latency_ms": 183.9}}}
 ```
 
-Every request is also written to the log as one line (`POST /predict -> 200 in 12.3 ms`). Health checks, `/stats` and `/docs` are not counted, so platform health pings do not hide real traffic. The counters live in memory and reset when the service restarts or (on Render's free tier) wakes from sleep.
+Every request is also written to the log as one line (`POST /predict -> 200 in 12.3 ms`). Health checks, `/stats`, `/drift` and `/docs` are not counted, so platform health pings do not hide real traffic. The counters live in memory and reset when the service restarts or (on Render's free tier) wakes from sleep.
 
 ### Drift monitoring (`GET /drift`)
 
@@ -163,7 +163,7 @@ Render's free tier spins the service down after 15 minutes without traffic and n
 
 ## MLflow experiment design
 
-All runs go to one experiment (`energy-demand-forecasting`, SQLite backend, 36 runs):
+All runs go to one experiment (`energy-demand-forecasting`, SQLite backend by default):
 
 | Stage | Runs | What happens |
 |---|---|---|
@@ -179,7 +179,7 @@ python -m src.train --no-register --out-dir experiment_out   # files go to exper
 
 Every run logs its parameters (model type, feature set, feature list, hyperparameters), several metrics (RMSE as the primary metric, plus MAE, R2 and MAPE), and tags (stage, model type, feature set, dataset, row counts). The final run adds the plots and the data validation report as artifacts.
 
-**Feature sets compared:** `calendar_only`, `weather_only`, `calendar_temp`, `calendar_temp_humidity`, `calendar_tocumen` (one city), `all_minus_wind`, `all_minus_precip`, `all_features`.
+**Feature sets compared:** `calendar_only`, `weather_only`, `calendar_temp`, `calendar_temp_trend` (adds `trend_days`, the days since 2015-01-03), `calendar_temp_humidity`, `calendar_tocumen` (one city), `all_minus_wind`, `all_minus_precip`, `all_features`.
 
 **No test-set leakage:** features and models are chosen with cross-validation on training data only. Scaling and encoding live inside sklearn Pipelines fitted on training folds, and `prepare_data.py` fits nothing.
 
@@ -202,16 +202,16 @@ the hosted server; the registry is only used with the local store.
 
 ## Results
 
-Selected model: **Gradient Boosting (`HistGradientBoostingRegressor`) on `calendar_temp`** (calendar features plus the three city temperatures, 9 features).
+Selected model: **Gradient Boosting (`HistGradientBoostingRegressor`) on `calendar_temp_trend`** (calendar features, the three city temperatures and a `trend_days` time-trend feature, 10 features). It replaces the Milestone 2 model (`calendar_temp`, test RMSE 92.8 MWh).
 
 | Metric | Value |
 |---|---|
-| Test RMSE (primary) | **92.8 MWh** |
-| Test MAE | 77.7 MWh |
-| Test R2 | 0.75 |
-| Test MAPE | 6.2% |
-| Mean-prediction baseline RMSE | 197.6 MWh (the model is 53% better) |
-| Cross-validated RMSE (training period) | 77.3 +/- 13.5 MWh |
+| Test RMSE (primary) | **66.8 MWh** |
+| Test MAE | 52.5 MWh |
+| Test R2 | 0.87 |
+| Test MAPE | 4.2% |
+| Mean-prediction baseline RMSE | 197.6 MWh (the model is 66% better) |
+| Cross-validated RMSE (training period) | 49.6 +/- 6.0 MWh |
 
 ![Model comparison](reports/figures/model_comparison.png)
 
@@ -221,11 +221,11 @@ Full tables are in [`reports/results.md`](reports/results.md); figures for featu
 
 ### What the experiments showed
 
-- **Calendar features carry most of the signal.** `calendar_only` reaches a CV RMSE of about 78 MWh, while `weather_only` stays near 132 to 142 MWh. Hour of day and day of week are by far the most important features, followed by Tocumen temperature.
-- **More features did not help.** Humidity, rainfall and wind added no measurable gain. Differences between the best feature sets (77 to 80 MWh) are smaller than the fold-to-fold spread (about 14 MWh), so the choice among them is not statistically meaningful. We kept the lowest-scoring one.
-- **Tree models beat Linear Regression** (about 78 vs about 97 MWh), because the demand pattern is non-linear in hour and temperature.
-- **Test error (92.8) is higher than CV error (77.3).** The Jul to Dec 2019 period is harder, and demand grows over the years while tree models cannot predict above the range they saw in training. The plot shows the highest peaks being under-predicted.
-- **Distribution shift is visible.** On Jan to Jun 2020 the same model reaches RMSE 157.8 MWh and R2 0.20, which motivates the monitoring planned for Milestone 2.
+- **Calendar features carry most of the signal.** `calendar_only` reaches a CV RMSE of about 78 MWh, while `weather_only` stays near 132 to 142 MWh. The ablation in Focus 3 shows hour of day, the time trend and holidays matter most.
+- **A time trend helped a lot; more weather did not.** Humidity, rainfall and wind added no measurable gain (77 to 80 MWh for the feature sets without a trend, within the fold-to-fold spread). Adding `trend_days` cut the CV RMSE of gradient boosting from 77.5 to 50.1 MWh, because demand grows over the years.
+- **Tree models beat Linear and Ridge Regression** (about 78 vs about 97 MWh without the trend, 50 to 53 vs 75 with it), because the demand pattern is non-linear in hour and temperature. Gradient boosting was the best of the five model types.
+- **Test error (66.8) is higher than CV error (49.6).** The Jul to Dec 2019 period is harder, and demand keeps growing while tree models cannot predict above the range they saw in training, so the highest peaks are still somewhat under-predicted, although much less than before the trend feature.
+- **Distribution shift is visible.** On Jan to Jun 2020 the same model reaches RMSE 158.4 MWh and R2 0.19, about 2.4 times its test error. Focus 3 shows this is concept drift (the COVID-19 lockdown), not a change in the weather inputs.
 
 ## Project Focus
 
@@ -234,18 +234,17 @@ We go deep on two areas instead of wide.
 ### Focus 1: extensive MLflow experimentation and model comparison
 
 - **Why it suits this project:** the dataset has 18 features in natural groups (calendar, temperature, humidity, rainfall, wind, three cities), and the interesting question is which of them matter. A single run could not answer that.
-- **What we built (Milestone 1):** 36 tracked runs. A baseline, 3 model types x 8 feature sets with time-series cross-validation, a random hyperparameter search, and a final run evaluated once on the test period (see the MLflow section and Results).
-- **What we will add for the final submission:** an experiment with a time-trend feature to address the under-predicted peaks, logged in MLflow and compared with the current best model, plus the global feature-importance plot logged with the final run.
+- **What we built:** a baseline, 5 model types x 9 feature sets with time-series cross-validation, a random hyperparameter search for the two best model types, and a final run evaluated once on the test period (see the MLflow section and Results). In the final milestone the team logged runs to one shared MLflow server (each run tagged with its owner), added the `trend_days` feature and widened the model search.
 - **How we demonstrate it:** the MLflow UI (run table, parameters, metrics, charts), `reports/results.md` and the model comparison chart.
 
 ### Focus 2: explainability (`/explain`)
 
 - **Why it suits this project:** a grid operator will only trust a demand forecast if it can see why the model predicts it. Here the answer is simple and checkable: hour of day and day of week explain most of the variation, and temperature adds a smaller effect.
 - **What we built:** `POST /explain` takes the same input as `/predict` and returns the baseline (the average prediction over typical training hours) and one contribution per feature in MWh, so that `prediction = baseline + sum of contributions`.
-- **How it works:** exact Shapley values (the standard attribution method behind SHAP), computed in `src/explain.py` without extra libraries. For the 9 features of the selected model this is 512 feature subsets x 50 background rows = 25,600 model evaluations in one vectorised call. The 50 background rows are a fixed random sample of training data stored in `models/background.json`. Tests check the code against a model whose Shapley values are known in closed form, and check that contributions add up.
+- **How it works:** exact Shapley values (the standard attribution method behind SHAP), computed in `src/explain.py` without extra libraries. For the 10 features of the selected model this is 1,024 feature subsets x 50 background rows = 51,200 model evaluations in one vectorised call. The 50 background rows are a fixed random sample of training data stored in `models/background.json`. Tests check the code against a model whose Shapley values are known in closed form, and check that contributions add up.
 - **How we demonstrate it:** call `/explain` for 3 am, 2 pm and a Saturday. The hour contribution flips from clearly negative to clearly positive, and the weekend lowers demand, which matches the daily and weekly cycle in the data.
-- **Limits:** the explanation describes the model, not real-world causes. Features that move together (for example the three city temperatures) share credit, and some feature combinations tested during the calculation can be unusual. `/explain` is much slower than `/predict` because it evaluates the model 25,600 times per request: roughly 0.2 s on a fast machine, 0.6 s on a student laptop and about 2 s on Render's free instance in our tests, against a few to 70 ms for `/predict`.
-- **Next steps:** show the contributions as a chart in the final demo and add drift monitoring that compares incoming data with the training sample, motivated by the 2020 results.
+- **Limits:** the explanation describes the model, not real-world causes. Features that move together (for example the three city temperatures) share credit, and some feature combinations tested during the calculation can be unusual. `/explain` is much slower than `/predict` because it evaluates the model 51,200 times per request. With the earlier 9-feature model (25,600 evaluations) this took roughly 0.2 s on a fast machine, 0.6 s on a student laptop and about 2 s on Render's free instance, against a few to 70 ms for `/predict`; expect roughly twice that with the current model.
+- **Added in the final milestone:** `POST /explain/chart` draws the contributions as an SVG bar chart (blue raises demand, orange lowers it) for the live demo.
 
 ### Focus 3: feature ablation and why 2020 breaks the model
 
@@ -272,7 +271,7 @@ Hour of day, the long-run trend and holidays carry most of the signal. Temperatu
 
 ## Tests and CI
 
-`pytest` runs 67 tests covering feature engineering, data preparation (duplicates, missing values, out-of-range values, long gaps, chronological split), model loading and prediction sanity (including "the model beats the baseline"), the API (valid and invalid requests, 503 when the model is missing, `/docs`), request monitoring (counts, latency, errors, thread safety), the explanations (exact Shapley values against a known closed form, contributions that add up) and an end-to-end quick training run. `ruff check .` and `ruff format --check .` pass.
+`pytest` runs 112 tests covering feature engineering, data preparation (duplicates, missing values, out-of-range values, long gaps, chronological split), model loading and prediction sanity (including "the model beats the baseline"), the API (valid and invalid requests, 503 when the model is missing, `/docs`), request monitoring (counts, latency, errors, thread safety), the explanations (exact Shapley values against a known closed form, contributions that add up), the explanation chart, the model search, the feature ablation, the 2020 analysis, drift detection (`/drift`) and an end-to-end quick training run. `ruff check .` and `ruff format --check .` pass.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request, and on release tags:
 
@@ -296,7 +295,7 @@ src/
   explain.py        exact Shapley values for /explain, background sample
   monitoring.py     request counters and latency for /stats
   app.py            FastAPI service
-tests/              pytest suite (67 tests)
+tests/              pytest suite (112 tests)
 data/raw/           raw dataset + source notes
 models/             model.joblib, model_meta.json, background.json
 reports/            results.md, CSV tables, figures
@@ -310,10 +309,10 @@ AI_USAGE.md         AI tools used and how we reviewed their output
 ## Limitations and next steps
 
 - Weather inputs are required at prediction time, so true forecasting needs weather forecasts as inputs.
-- No trend or lag features yet, so growth over time is not captured (see the under-predicted peaks).
+- The trend feature extrapolates growth in a straight line and there are no lag features, so the highest peaks are still somewhat under-predicted.
 - One chronological test split; no confidence intervals.
 - Monitoring is in memory only. It resets on restart and is not shared between several instances.
-- Drift detection is not built yet (planned as a next step, see Project Focus).
+- `/drift` detects changes in the inputs only. It cannot detect concept drift such as the 2020 demand drop, which needs measured demand to compare with the forecasts. Its window is in memory and resets on restart.
 
 ## Team
 
